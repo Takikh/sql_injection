@@ -1,0 +1,23 @@
+{
+  "name": "cyber-security",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "start:vulnerable": "node vulnerable-app/server.js",
+    "start:fixed": "node fixed-app/server.js",
+    "start:both": "concurrently -n VULNERABLE,FIXED -c yellow,green \"npm run start:vulnerable\" \"npm run start:fixed\"",
+    "test": "echo \"No automated tests configured\""
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.2.1",
+    "sqlite3": "^6.0.1"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
