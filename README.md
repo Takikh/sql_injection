@@ -1,136 +1,203 @@
-# SQL Injection University Demo
+# SQL Injection Demo (PHP + SQLite)
 
-This project contains two local web apps for a classroom demonstration:
+This lab contains two versions of the same application:
 
-- `vulnerable-app` (port `3000`): intentionally vulnerable to SQL injection.
-- `fixed-app` (port `3001`): protected with parameterized queries.
+- Vulnerable app on port 3000.
+- Fixed app on port 3001.
 
-Both apps load the same seed database from `data.sql`.
+Both use the same dataset from `data.sql` so your comparison is fair.
 
-Use only in an authorized local lab environment.
+Use only in your local authorized educational environment.
 
-## 1) Install
+## 1) What You Will Present
 
-If dependencies are not installed yet:
+You will show:
 
-```bash
-npm install
-```
+1. Normal login works in both apps.
+2. SQL injection payload works on vulnerable app.
+3. The exact same payload fails on fixed app.
+4. Why it happens in code.
+5. How to migrate vulnerable code to fixed code.
 
-## 2) Run Both Apps With One Command (Recommended For Live Demo)
+## 2) Quick Setup
 
-```bash
-npm run start:both
-```
+Requirements:
 
-Open both pages:
+- Linux + PHP 8+.
+- SQLite extension for PHP.
 
-- `http://localhost:3000` (vulnerable)
-- `http://localhost:3001` (fixed)
-
-## 3) Run The Vulnerable App
+Check:
 
 ```bash
-npm run start:vulnerable
+php -v
+php -m | grep -i sqlite
 ```
 
-Open: `http://localhost:3000`
-
-### Vulnerable test cases
-
-1. Normal login:
-- username: `admin`
-- password: `password123`
-
-2. SQLi login bypass:
-- username: `' OR '1'='1' --`
-- password: `anything`
-
-Expected login result: unauthorized success with multiple returned rows (stolen data from `data.sql`).
-
-3. SQLi data theft in search:
-- search value: `' OR '1'='1`
-
-Expected result: returns all user records (including password and SSN fields in demo data).
-
-## 4) Run The Fixed App
+If missing:
 
 ```bash
-npm run start:fixed
+sudo apt update
+sudo apt install -y php-cli php-sqlite3
 ```
 
-Open: `http://localhost:3001`
+## 3) Run The Apps (Step By Step)
 
-### Fixed test cases (same payloads)
+Open terminal 1 in project root:
 
-1. Login payload should fail:
-- username: `' OR '1'='1' --`
-- password: `anything`
+```bash
+php -S localhost:3000 -t vulnerable-app/public
+```
 
-2. Search payload should not dump all rows:
-- search value: `' OR '1'='1`
+Open terminal 2 in project root:
 
-Expected result: payload is treated as plain text, not SQL code.
+```bash
+php -S localhost:3001 -t fixed-app/public
+```
 
-## 5) Live Presentation Flow (5-10 minutes)
+Open in browser:
 
-1. Show vulnerable app normal login works.
-2. Enter SQLi payload in vulnerable login and show stolen rows from `data.sql`.
-3. Enter SQLi payload in vulnerable search and show all records exposed.
-4. Show the SQL query printed by the vulnerable app.
-5. Switch to fixed app and repeat the same payloads.
-6. Show fixed app blocks bypass and does not leak all records.
-7. Explain root cause and fix:
-- root cause: SQL built with string concatenation.
-- fix: prepared statements / parameterized queries.
+- http://localhost:3000
+- http://localhost:3001
 
-## 6) Shared Data File
+Optional health checks:
 
-The root `data.sql` file contains all demo records used by both applications.
+```bash
+curl "http://localhost:3000/api.php?action=health"
+curl "http://localhost:3001/api.php?action=health"
+```
 
-- `vulnerable-app/server.js` reads and executes `data.sql` at startup.
-- `fixed-app/server.js` reads and executes `data.sql` at startup.
+Stop servers with `Ctrl + C` in each terminal.
 
-## 7) Files You Will Explain In Slides
+## 4) Practical Presentation Scenario (8-10 Minutes)
+
+### Step A: Introduce The Lab (30 sec)
+
+- Explain both apps are PHP + SQLite.
+- Explain both use the same `data.sql` records.
+- Explain app on 3000 is intentionally vulnerable, 3001 is fixed.
+
+### Step B: Normal Behavior (1 min)
+
+On vulnerable app:
+
+1. Login with `admin` and `password123`.
+2. Show it succeeds.
+
+On fixed app:
+
+1. Same credentials.
+2. Show it also succeeds.
+
+Message to audience: normal functionality is the same.
+
+### Step C: Attack Vulnerable App (2 min)
+
+Login payload:
+
+- Username: `' OR '1'='1' --`
+- Password: `anything`
+
+Expected result:
+
+- Login bypass succeeds.
+- Multiple rows are returned (leaked users).
+
+Search payload:
+
+- Search value: `' OR '1'='1`
+
+Expected result:
+
+- All rows are dumped.
+- Sensitive demo fields are exposed (password, ssn).
+
+### Step D: Try Same Attack On Fixed App (2 min)
+
+Use the exact same payloads.
+
+Expected result:
+
+- Login bypass fails (`Invalid credentials`).
+- Search payload does not dump all rows.
+
+Message to audience: same input, different backend handling.
+
+### Step E: Explain Code Differences (2-3 min)
+
+Vulnerable style:
+
+```php
+$query = "SELECT ... WHERE username = '$username' AND password = '$password'";
+```
+
+Fixed style:
+
+```php
+$query = 'SELECT ... WHERE username = ? AND password = ?';
+$stmt = $db->prepare($query);
+$stmt->bindValue(1, $username, SQLITE3_TEXT);
+$stmt->bindValue(2, $password, SQLITE3_TEXT);
+```
+
+### Step F: Conclusion (30 sec)
+
+- Never build SQL with direct string concatenation.
+- Always use prepared statements.
+- Keep least-privilege and testing in your secure coding process.
+
+## 5) Vulnerable App vs Fixed App
+
+1. Query construction:
+- Vulnerable: raw string concatenation.
+- Fixed: prepared statements with placeholders.
+
+2. User input handling:
+- Vulnerable: input changes SQL structure.
+- Fixed: input stays data only.
+
+3. SQLi payload result:
+- Vulnerable: bypass and data leakage.
+- Fixed: blocked.
+
+4. Security posture:
+- Vulnerable: confidentiality/integrity risk.
+- Fixed: baseline mitigation for SQL injection.
+
+## 6) How To Convert Vulnerable To Fixed
+
+In `vulnerable-app/public/api.php`, update these points to become fixed:
+
+1. Replace concatenated SQL with parameterized SQL.
+2. Replace `$db->query($query)` with `$db->prepare($query)`.
+3. Bind each user value using `$stmt->bindValue(...)`.
+4. Execute statement with `$stmt->execute()`.
+5. Return query template + params (optional, for teaching/debugging).
+
+For search endpoint, do the same conversion.
+
+Minimum code changes pattern:
+
+```php
+// before
+$query = "... WHERE username = '$username'";
+$result = $db->query($query);
+
+// after
+$query = '... WHERE username = ?';
+$stmt = $db->prepare($query);
+$stmt->bindValue(1, $username, SQLITE3_TEXT);
+$result = $stmt->execute();
+```
+
+## 7) Demo Files To Show In Class
 
 - `data.sql`
-- `vulnerable-app/server.js`
-- `fixed-app/server.js`
-- `vulnerable-app/public/index.html`
-- `fixed-app/public/index.html`
+- `vulnerable-app/public/index.php`
+- `vulnerable-app/public/api.php`
+- `fixed-app/public/index.php`
+- `fixed-app/public/api.php`
 
 ## 8) Notes
 
-- Demo database is recreated from `data.sql` each time you start each app.
-- Data is fake and for education only.
-
-## 9) Project Structure
-
-```text
-.
-|-- data.sql
-|-- vulnerable-app/
-|   |-- server.js
-|   `-- public/index.html
-|-- fixed-app/
-|   |-- server.js
-|   `-- public/index.html
-|-- AI_PPT_GENERATOR_PROMPT.md
-|-- SQL_Injection_Project_Report.md
-|-- SQL_Injection_Project_Report.tex
-`-- package.json
-```
-
-## 10) Command Summary
-
-```bash
-npm install
-npm run start:both
-```
-
-Or run individually:
-
-```bash
-npm run start:vulnerable
-npm run start:fixed
-```
+- Data is fake and for education.
+- Keep this lab local only.

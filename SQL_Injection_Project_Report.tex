@@ -9,9 +9,6 @@
 \usepackage{xcolor}
 \usepackage{listings}
 \usepackage{titlesec}
-\usepackage{graphicx}
-\usepackage{booktabs}
-\usepackage{array}
 \usepackage{fancyhdr}
 \usepackage{lastpage}
 
@@ -19,7 +16,6 @@
 \setlength{\parskip}{0.6em}
 \setlength{\parindent}{0pt}
 \setlength{\headheight}{15pt}
-\setlength{\emergencystretch}{2em}
 
 \hypersetup{
   colorlinks=true,
@@ -33,10 +29,8 @@
 \fancyhf{}
 \fancyhead[L]{SQL Injection Demonstration Project}
 \fancyhead[R]{University Cyber Security Course}
-\fancyfoot[L]{Student: Student Name}
+\fancyfoot[L]{Student: [Your Name]}
 \fancyfoot[R]{Page \thepage\ of \pageref{LastPage}}
-\renewcommand{\headrulewidth}{0.4pt}
-\renewcommand{\footrulewidth}{0.4pt}
 
 \lstdefinestyle{codeblock}{
   basicstyle=\ttfamily\small,
@@ -49,547 +43,217 @@
   framerule=0.3pt
 }
 
-% Define JavaScript explicitly for listings (some TeX setups do not ship it by default).
-\lstdefinelanguage{JavaScript}{
-  keywords={break,case,catch,class,const,continue,debugger,default,delete,do,else,export,extends,false,finally,for,function,if,import,in,instanceof,let,new,null,return,super,switch,this,throw,true,try,typeof,var,void,while,with,yield,async,await},
-  sensitive=true,
-  morecomment=[l]{//},
-  morecomment=[s]{/*}{*/},
-  morestring=[b]",
-  morestring=[b]'
-}
-
-% Alias to prevent failures when a template uses lowercase language name.
-\lstdefinelanguage{javascript}[]{JavaScript}{}
-
 \titleformat{\section}{\Large\bfseries}{\thesection}{1em}{}
-
-% ------------------------------
-% Fill these fields before final submission
-% ------------------------------
-\newcommand{\UniversityName}{[University Name]}
-\newcommand{\FacultyName}{[Faculty / Department]}
-\newcommand{\CourseName}{Cyber Security}
-\newcommand{\CourseCode}{[Course Code]}
-\newcommand{\InstructorName}{[Instructor Name]}
-\newcommand{\StudentName}{[Your Name]}
-\newcommand{\StudentId}{[Student ID]}
-\newcommand{\SubmissionDate}{April 9, 2026}
 
 \begin{document}
 
-% ==============================
-% Cover Page
-% ==============================
 \begin{titlepage}
   \centering
-
-  % Logo placeholder: if file exists, use it; otherwise show boxed text
-  \IfFileExists{assets/university-logo.png}{
-    \includegraphics[width=3.2cm]{assets/university-logo.png}\\[0.8cm]
-  }{
-    \fbox{\parbox[c][2.2cm][c]{3.2cm}{\centering University\\Logo}}\\[0.8cm]
-  }
-
-  {\Large \UniversityName\par}
-  {\large \FacultyName\par}
-  \vspace{1.0cm}
-
-  {\LARGE \textbf{SQL Injection Demonstration Project Report}\par}
-  \vspace{0.4cm}
-  {\large Vulnerability Analysis, Exploitation, and Secure Remediation\par}
+  {\LARGE \textbf{SQL Injection Demonstration Project Report} \par}
+  \vspace{0.5cm}
+  {\large PHP + SQLite Lab: Vulnerable vs Fixed \par}
   \vspace{1.0cm}
 
   \renewcommand{\arraystretch}{1.4}
-  \begin{tabular}{>{\bfseries}p{4.2cm} p{8.8cm}}
-    Course & \CourseName\ (\CourseCode) \\
-    Instructor & \InstructorName \\
-    Student Name & \StudentName \\
-    Student ID & \StudentId \\
-    Submission Date & \SubmissionDate \\
+  \begin{tabular}{p{4.2cm} p{8.8cm}}
+    \textbf{Course} & University Cyber Security Course \\
+    \textbf{Student} & [Your Name] \\
+    \textbf{Instructor} & [Instructor Name] \\
+    \textbf{Date} & April 16, 2026 \\
   \end{tabular}
 
   \vfill
-  \textbf{Confidentiality Note:} This report is for educational use in an authorized lab setting only.
+  \textbf{Ethical note:} All tests were executed in an authorized localhost educational environment with synthetic data.
 \end{titlepage}
 
-% ==============================
-% Declaration and signature page
-% ==============================
-\section*{Declaration}
-I declare that this report is my own academic work prepared for the stated course requirements. All demonstrations were performed in a legal and authorized local environment with synthetic data.
-
-\vspace{2.2cm}
-\begin{tabular}{p{7cm} p{7cm}}
-\textbf{Student Signature:} \hrulefill & \textbf{Date:} \hrulefill
-\end{tabular}
-
-\vspace{1.2cm}
-\begin{tabular}{p{7cm} p{7cm}}
-\textbf{Instructor Signature:} \hrulefill & \textbf{Date:} \hrulefill
-\end{tabular}
-
-\clearpage
 \tableofcontents
 \clearpage
 
-% ==============================
-% Page 1
-% ==============================
-\section*{1. Abstract and Project Scope}
-\addcontentsline{toc}{section}{1. Abstract and Project Scope}
+\section{Abstract and Scope}
 
-\textbf{Abstract}
-
-This report documents a complete educational SQL Injection project that demonstrates how insecure SQL query construction leads to authentication bypass and data exposure, and how secure coding practices eliminate those risks. The project uses two locally hosted Node.js web applications connected to SQLite databases.
-
-The first application is intentionally vulnerable. It constructs SQL statements by concatenating raw user input into the query string. The second application is fixed and uses parameterized queries, separating user data from SQL logic.
-
-\textbf{Demonstration outcomes}
-\begin{enumerate}[leftmargin=*]
-  \item In the vulnerable application, SQL Injection payloads bypass login checks and return sensitive user records.
-  \item In the fixed application, the same payloads are treated as plain text and do not alter SQL behavior.
-\end{enumerate}
-
-\textbf{Scope}
-\begin{enumerate}[leftmargin=*]
-  \item Project architecture and implementation details.
-  \item Technical explanation of SQL Injection in this project context.
-  \item Step-by-step attack walkthrough.
-  \item Security impact analysis.
-  \item Exact code changes required to transform the vulnerable site into the fixed one.
-  \item Verification and testing process.
-  \item Hardening recommendations beyond the current fix.
-\end{enumerate}
-
-\textbf{Ethical and legal note}
-
-All tests described in this report are performed only in a local, authorized educational environment with synthetic data. The techniques are presented for defensive learning, secure coding, and vulnerability prevention.
-
-\clearpage
-
-% ==============================
-% Page 2
-% ==============================
-\section*{2. Problem Background and Technical Context}
-\addcontentsline{toc}{section}{2. Problem Background and Technical Context}
-
-\textbf{Why SQL Injection matters}
-
-SQL Injection remains one of the most critical web application security risks because it targets the boundary where user input meets database commands. If that boundary is not controlled, an attacker can manipulate SQL conditions and force unintended database behavior.
-
-\textbf{Potential impacts}
-\begin{enumerate}[leftmargin=*]
-  \item Authentication bypass.
-  \item Unauthorized data access.
-  \item Data modification or deletion.
-  \item Privilege escalation.
-  \item Service disruption.
-\end{enumerate}
-
-\textbf{Learning objectives}
-\begin{enumerate}[leftmargin=*]
-  \item Identify the exact coding pattern that created the vulnerability.
-  \item Explain why payloads worked at the SQL parser level.
-  \item Apply implementation changes that block injection payloads.
-  \item Verify the remediation and reduce regression risk.
-\end{enumerate}
-
-\textbf{Project constraints}
-\begin{enumerate}[leftmargin=*]
-  \item Backend: Node.js with Express.
-  \item Database: SQLite.
-  \item Frontend: HTML/CSS/JavaScript.
-  \item Execution: localhost only.
-  \item Reproducible seed data at startup.
-\end{enumerate}
-
-\clearpage
-
-% ==============================
-% Page 3
-% ==============================
-\section*{3. System Architecture and File Structure}
-\addcontentsline{toc}{section}{3. System Architecture and File Structure}
-
-\textbf{Architecture overview}
-
-The project contains two independent applications:
+This report documents a practical SQL Injection demonstration using two PHP + SQLite applications:
 \begin{enumerate}[leftmargin=*]
   \item Vulnerable application on port 3000.
   \item Fixed application on port 3001.
 \end{enumerate}
 
-Both applications expose equivalent endpoints:
+Both applications load the same seed records from \texttt{data.sql}. The report demonstrates exploitability in the vulnerable code and successful mitigation in the fixed code.
+
+\section{Technical Context}
+
+Final stack in this project:
 \begin{enumerate}[leftmargin=*]
-  \item \texttt{POST /login}
-  \item \texttt{GET /search}
-  \item \texttt{GET /health}
+  \item Backend: PHP 8.3 CLI server.
+  \item Database: SQLite.
+  \item Frontend: server-rendered PHP pages.
+  \item Data source: shared root \texttt{data.sql}.
 \end{enumerate}
 
-Both initialize a local SQLite database by executing a shared root seed file named \texttt{data.sql}. The key difference is query construction in login and search handlers.
+\section{Architecture and Files}
 
-\textbf{Relevant files}
+Runtime flow:
+\begin{enumerate}[leftmargin=*]
+  \item Browser submits form data.
+  \item PHP endpoint receives input.
+  \item SQLite executes query.
+  \item Result is rendered in the page.
+\end{enumerate}
+
+Key files:
 \begin{enumerate}[leftmargin=*]
   \item \texttt{data.sql}
-  \item \texttt{vulnerable-app/server.js}
-  \item \texttt{vulnerable-app/public/index.html}
-  \item \texttt{fixed-app/server.js}
-  \item \texttt{fixed-app/public/index.html}
-  \item \texttt{README.md}
-  \item \texttt{package.json}
+  \item \texttt{vulnerable-app/public/index.php}
+  \item \texttt{vulnerable-app/public/api.php}
+  \item \texttt{fixed-app/public/index.php}
+  \item \texttt{fixed-app/public/api.php}
 \end{enumerate}
 
-\textbf{Runtime commands}
+Endpoints in both apps:
 \begin{enumerate}[leftmargin=*]
-  \item \texttt{npm run start:vulnerable}
-  \item \texttt{npm run start:fixed}
-  \item \texttt{npm run start:both}
+  \item \texttt{GET api.php?action=health}
+  \item \texttt{POST api.php?action=login}
+  \item \texttt{GET api.php?action=search\&username=...}
 \end{enumerate}
 
-\clearpage
+\section{Vulnerable Pattern Analysis}
 
-% ==============================
-% Page 4
-% ==============================
-\section*{4. Vulnerability Analysis of the Insecure Site}
-\addcontentsline{toc}{section}{4. Vulnerability Analysis of the Insecure Site}
+The vulnerable application merges untrusted input into SQL strings.
 
-\textbf{Insecure backend pattern}
-
-In the vulnerable backend, SQL queries are built by injecting user input directly into SQL strings.
-
-\textbf{Vulnerable login query}
-\begin{lstlisting}[style=codeblock,language=JavaScript]
-const query = `SELECT id, username, password, email, ssn, role FROM users WHERE username = '${username}' AND password = '${password}'`;
+\textbf{Login pattern (vulnerable)}
+\begin{lstlisting}[style=codeblock,language=PHP]
+$query = "SELECT id, username, password, email, ssn, role FROM users
+WHERE username = '$username' AND password = '$password'";
+$result = $db->query($query);
 \end{lstlisting}
 
-\textbf{Vulnerable search query}
-\begin{lstlisting}[style=codeblock,language=JavaScript]
-const query = `SELECT id, username, password, email, ssn, role FROM users WHERE username = '${username}'`;
+\textbf{Search pattern (vulnerable)}
+\begin{lstlisting}[style=codeblock,language=PHP]
+$query = "SELECT id, username, password, email, ssn, role FROM users
+WHERE username = '$username'";
+$result = $db->query($query);
 \end{lstlisting}
 
-\textbf{Why this is vulnerable}
-
-SQL and untrusted input are merged into one string. Special characters can terminate string literals and append attacker-controlled SQL logic.
-
-\textbf{Example payload}
+Attack payload in username:
 \texttt{' OR '1'='1' --}
 
-Resulting login SQL:
-\begin{lstlisting}[style=codeblock,language=SQL]
-SELECT id, username, password, email, ssn, role FROM users
-WHERE username = '' OR '1'='1' --' AND password = 'anything'
-\end{lstlisting}
+This payload modifies SQL logic, causing authentication bypass.
 
-The comment token \texttt{--} neutralizes password verification.
+\section{Attack Demonstration and Evidence}
 
-\clearpage
-
-% ==============================
-% Page 5
-% ==============================
-\section*{5. Attack Demonstration and Evidence}
-\addcontentsline{toc}{section}{5. Attack Demonstration and Evidence}
-
-\textbf{Attack workflow}
+Payloads used:
 \begin{enumerate}[leftmargin=*]
-  \item Start the vulnerable app.
-  \item Perform normal login with valid credentials.
-  \item Submit SQL Injection payload in the username field.
-  \item Observe unauthorized successful login.
-  \item Submit SQL Injection payload in search.
-  \item Observe full dataset exposure.
+  \item Login payload: \texttt{' OR '1'='1' --}
+  \item Search payload: \texttt{' OR '1'='1}
 \end{enumerate}
 
-\textbf{Payloads used}
+Observed vulnerable behavior:
 \begin{enumerate}[leftmargin=*]
-  \item Login bypass + theft payload: \texttt{' OR '1'='1' --}
-  \item Data dump payload: \texttt{' OR '1'='1}
+  \item Login bypass succeeds with invalid password.
+  \item Response can include multiple rows (stolenData).
+  \item Search payload returns all seeded rows.
 \end{enumerate}
 
-\textbf{Observed results in vulnerable app}
-\begin{enumerate}[leftmargin=*]
-  \item Normal login succeeds with valid credentials.
-  \item Injection login succeeds with invalid password.
-  \item Login endpoint can return multiple rows (\texttt{stolenData}) from \texttt{data.sql} when SQLi payload is used.
-  \item Search injection returns all seeded rows.
-  \item Response includes sensitive fields selected by the query.
-\end{enumerate}
-
-\textbf{CIA impact summary}
+CIA impact:
 \begin{enumerate}[leftmargin=*]
   \item Confidentiality: compromised.
-  \item Integrity: potentially at risk in broader scenarios.
-  \item Availability: potentially at risk via malicious queries.
+  \item Integrity: at risk.
+  \item Availability: potentially at risk.
 \end{enumerate}
 
-\clearpage
+\section{Fixed Design and Remediation}
 
-% ==============================
-% Page 6
-% ==============================
-\section*{6. Secure Design in the Fixed Site}
-\addcontentsline{toc}{section}{6. Secure Design in the Fixed Site}
+The fixed app uses prepared statements and bound values.
 
-\textbf{Core fix: parameterized queries}
-
-\textbf{Secure login pattern}
-\begin{lstlisting}[style=codeblock,language=JavaScript]
-const query = "SELECT id, username, email, role FROM users WHERE username = ? AND password = ?";
-const params = [username, password];
-db.all(query, params, ...);
+\textbf{Login pattern (fixed)}
+\begin{lstlisting}[style=codeblock,language=PHP]
+$query = 'SELECT id, username, email, role FROM users WHERE username = ? AND password = ?';
+$stmt = $db->prepare($query);
+$stmt->bindValue(1, $username, SQLITE3_TEXT);
+$stmt->bindValue(2, $password, SQLITE3_TEXT);
+$result = $stmt->execute();
 \end{lstlisting}
 
-\textbf{Secure search pattern}
-\begin{lstlisting}[style=codeblock,language=JavaScript]
-const query = "SELECT id, username, password, email, ssn, role FROM users WHERE username = ?";
-const params = [username];
-db.all(query, params, ...);
+\textbf{Search pattern (fixed)}
+\begin{lstlisting}[style=codeblock,language=PHP]
+$query = 'SELECT id, username, password, email, ssn, role FROM users WHERE username = ?';
+$stmt = $db->prepare($query);
+$stmt->bindValue(1, $username, SQLITE3_TEXT);
+$result = $stmt->execute();
 \end{lstlisting}
 
-\textbf{Why this works}
-
-The SQL statement is compiled with placeholders. User input is bound as data values and is not interpreted as SQL syntax.
-
-\textbf{Practical effect}
+Why it works:
 \begin{enumerate}[leftmargin=*]
-  \item Login bypass payload fails.
-  \item Search injection payload does not dump all rows.
-  \item Logs show query template plus parameters separately.
+  \item SQL structure is fixed in the query template.
+  \item User input is bound as data, not parsed as SQL syntax.
+  \item The same payloads are treated as plain text.
 \end{enumerate}
 
-\clearpage
+\section{How to Convert Vulnerable to Fixed}
 
-% ==============================
-% Page 7
-% ==============================
-\section*{7. Exact Code Changes to Make Vulnerable Site Match Fixed Behavior}
-\addcontentsline{toc}{section}{7. Exact Code Changes to Make Vulnerable Site Match Fixed Behavior}
-
-Target file: \texttt{vulnerable-app/server.js}
-
-\textbf{Change A: Replace login query construction}
-
-Replace:
-\begin{lstlisting}[style=codeblock,language=JavaScript]
-const query = `SELECT id, username, password, email, ssn, role FROM users WHERE username = '${username}' AND password = '${password}'`;
-console.log("[VULNERABLE LOGIN QUERY]", query);
-db.all(query, (err, rows) => {
-\end{lstlisting}
-
-With:
-\begin{lstlisting}[style=codeblock,language=JavaScript]
-const query = "SELECT id, username, email, role FROM users WHERE username = ? AND password = ?";
-const params = [username, password];
-console.log("[FIXED LOGIN QUERY]", query, params);
-db.all(query, params, (err, rows) => {
-\end{lstlisting}
-
-\textbf{Change B: Replace login response keys}
-
-Change response payload keys from \texttt{query} to:
-\texttt{queryTemplate: query, params}
-
-Apply this to login success, failure, and error responses.
-
-\textbf{Change C: Replace search query construction}
-
-Replace:
-\begin{lstlisting}[style=codeblock,language=JavaScript]
-const query = `SELECT id, username, password, email, ssn, role FROM users WHERE username = '${username}'`;
-console.log("[VULNERABLE SEARCH QUERY]", query);
-db.all(query, (err, rows) => {
-\end{lstlisting}
-
-With:
-\begin{lstlisting}[style=codeblock,language=JavaScript]
-const query = "SELECT id, username, password, email, ssn, role FROM users WHERE username = ?";
-const params = [username];
-console.log("[FIXED SEARCH QUERY]", query, params);
-db.all(query, params, (err, rows) => {
-\end{lstlisting}
-
-\textbf{Change D: Replace search response keys}
-
-Change response payload keys from \texttt{query} to:
-\texttt{queryTemplate: query, params}
-
-Apply this to search success and error responses.
-
-\clearpage
-
-% ==============================
-% Page 8
-% ==============================
-\section*{8. Frontend Changes for Exact UI and Response Parity}
-\addcontentsline{toc}{section}{8. Frontend Changes for Exact UI and Response Parity}
-
-Target file: \texttt{vulnerable-app/public/index.html}
-
-\textbf{Change E: Update login query rendering}
-
-Replace:
-\begin{lstlisting}[style=codeblock,language=JavaScript]
-loginQuery.textContent = data.query || "No query returned.";
-\end{lstlisting}
-
-With:
-\begin{lstlisting}[style=codeblock,language=JavaScript]
-loginQuery.textContent = `${data.queryTemplate || "No query"}\nparams: ${JSON.stringify(data.params || [])}`;
-\end{lstlisting}
-
-\textbf{Change F: Update search query rendering}
-
-Replace:
-\begin{lstlisting}[style=codeblock,language=JavaScript]
-searchQuery.textContent = data.query || "No query returned.";
-\end{lstlisting}
-
-With:
-\begin{lstlisting}[style=codeblock,language=JavaScript]
-searchQuery.textContent = `${data.queryTemplate || "No query"}\nparams: ${JSON.stringify(data.params || [])}`;
-\end{lstlisting}
-
-\textbf{Optional exact visual parity}
+In \texttt{vulnerable-app/public/api.php}:
 \begin{enumerate}[leftmargin=*]
-  \item Align status labels to fixed wording.
-  \item Align color semantics to safe and blocked styles.
-  \item If strict parity is required, replace vulnerable HTML with fixed HTML and keep only title differences.
+  \item Replace string interpolation queries with placeholders.
+  \item Replace \texttt{query()} with \texttt{prepare()}.
+  \item Bind each input with \texttt{bindValue()}.
+  \item Execute using \texttt{execute()}.
 \end{enumerate}
 
-\clearpage
+Minimal conversion template:
+\begin{lstlisting}[style=codeblock,language=PHP]
+// before
+$query = "SELECT ... WHERE username = '$username'";
+$result = $db->query($query);
 
-% ==============================
-% Page 9
-% ==============================
-\section*{9. Verification Plan After Migration}
-\addcontentsline{toc}{section}{9. Verification Plan After Migration}
+// after
+$query = 'SELECT ... WHERE username = ?';
+$stmt = $db->prepare($query);
+$stmt->bindValue(1, $username, SQLITE3_TEXT);
+$result = $stmt->execute();
+\end{lstlisting}
 
-\textbf{Functional tests}
+\section{Verification Plan}
+
+Functional checks:
 \begin{enumerate}[leftmargin=*]
   \item Valid login succeeds.
   \item Invalid login fails.
-  \item Search with a real username returns expected results.
+  \item Normal search returns expected rows.
 \end{enumerate}
 
-\textbf{Security regression tests}
+Security checks:
 \begin{enumerate}[leftmargin=*]
-  \item Login payload \texttt{' OR '1'='1' --} must fail.
-  \item Search payload \texttt{' OR '1'='1} must not return all rows.
-  \item API response must use \texttt{queryTemplate} and \texttt{params}.
+  \item Login payload \texttt{' OR '1'='1' --} fails on fixed app.
+  \item Search payload \texttt{' OR '1'='1} does not dump all rows on fixed app.
 \end{enumerate}
 
-\textbf{PowerShell validation examples}
+Health checks:
 \begin{lstlisting}[style=codeblock]
-$body = @{ username = "' OR '1'='1' --"; password = "x" } | ConvertTo-Json -Compress
-Invoke-RestMethod -Uri "http://localhost:3000/login" -Method Post -ContentType "application/json" -Body $body
-Invoke-RestMethod -Uri "http://localhost:3000/search?username=%27%20OR%20%271%27%3D%271" -Method Get
+curl "http://localhost:3000/api.php?action=health"
+curl "http://localhost:3001/api.php?action=health"
 \end{lstlisting}
 
-\textbf{Acceptance criteria}
-\begin{enumerate}[leftmargin=*]
-  \item No dynamic SQL interpolation with untrusted input remains.
-  \item All user-supplied SQL inputs use placeholders and parameter arrays.
-  \item Vulnerable and fixed behavior are security-equivalent for tested payloads.
-\end{enumerate}
-
-\clearpage
-
-% ==============================
-% Page 10
-% ==============================
-\section*{10. Conclusion and Hardening Roadmap}
-\addcontentsline{toc}{section}{10. Conclusion and Hardening Roadmap}
-
-\textbf{Conclusion}
-
-This project demonstrates a full security lifecycle: vulnerable coding pattern, live exploitation, business-impact interpretation, targeted remediation, and verification. The main lesson is that SQL Injection is primarily a software construction problem. Parameterized queries are a minimum required baseline for safe database access.
-
-\textbf{Additional hardening recommendations}
-\begin{enumerate}[leftmargin=*]
-  \item Hash passwords using bcrypt or Argon2.
-  \item Apply least privilege database permissions.
-  \item Validate input and minimize output fields.
-  \item Add security logs and alerting.
-  \item Add automated tests for known SQL Injection payloads.
-  \item Use environment-based secrets management.
-  \item Add rate limiting and account lockout for login endpoints.
-\end{enumerate}
-
-\textbf{Future work}
-\begin{enumerate}[leftmargin=*]
-  \item Add integration tests for both security and functional scenarios.
-  \item Add a third implementation using ORM or query builder.
-  \item Add CI checks to prevent reintroduction of vulnerable query patterns.
-\end{enumerate}
-
-\clearpage
-\appendix
-
-\section*{Appendix A - Secure Backend Replacement Template}
-\addcontentsline{toc}{section}{Appendix A - Secure Backend Replacement Template}
-
-Use the following replacement block in \texttt{vulnerable-app/server.js} to match fixed security behavior while preserving port 3000.
-
-\begin{lstlisting}[style=codeblock,language=JavaScript]
-app.post("/login", (req, res) => {
-  const username = req.body.username || "";
-  const password = req.body.password || "";
-
-  const query = "SELECT id, username, email, role FROM users WHERE username = ? AND password = ?";
-  const params = [username, password];
-
-  console.log("[FIXED LOGIN QUERY]", query, params);
-
-  db.all(query, params, (err, rows) => {
-    if (err) {
-      return res
-        .status(500)
-        .json({ success: false, message: "Database error", queryTemplate: query, params, error: err.message });
-    }
-
-    if (rows.length > 0) {
-      return res.json({ success: true, message: "Login successful", queryTemplate: query, params, user: rows[0] });
-    }
-
-    return res.json({ success: false, message: "Invalid credentials", queryTemplate: query, params });
-  });
-});
-
-app.get("/search", (req, res) => {
-  const username = req.query.username || "";
-
-  const query = "SELECT id, username, password, email, ssn, role FROM users WHERE username = ?";
-  const params = [username];
-
-  console.log("[FIXED SEARCH QUERY]", query, params);
-
-  db.all(query, params, (err, rows) => {
-    if (err) {
-      return res
-        .status(500)
-        .json({ success: false, message: "Database error", queryTemplate: query, params, error: err.message });
-    }
-
-    return res.json({ success: true, message: "Query executed", queryTemplate: query, params, count: rows.length, users: rows });
-  });
-});
+Run commands:
+\begin{lstlisting}[style=codeblock]
+php -S localhost:3000 -t vulnerable-app/public
+php -S localhost:3001 -t fixed-app/public
 \end{lstlisting}
 
-\section*{Appendix B - Presentation Summary Paragraph}
-\addcontentsline{toc}{section}{Appendix B - Presentation Summary Paragraph}
+\section{Conclusion}
 
-The vulnerable site failed because it merged user input and SQL syntax into one query string. Attackers exploited this flaw with crafted payloads to bypass authentication and enumerate private records. The remediation separated query structure from user values using parameterized statements. After the fix, identical payloads were treated as literal text and no longer changed SQL behavior. This confirms that prepared statements are an effective baseline defense against SQL Injection.
+This lab demonstrates the complete defensive lifecycle:
+\begin{enumerate}[leftmargin=*]
+  \item Identify vulnerable coding pattern.
+  \item Reproduce SQL injection with clear payloads.
+  \item Analyze security impact.
+  \item Apply prepared statement remediation.
+  \item Verify attacks are blocked after the fix.
+\end{enumerate}
+
+Final takeaway: never construct SQL queries from raw user input strings. Use prepared statements for every query that consumes external input.
 
 \section*{References}
 \addcontentsline{toc}{section}{References}
 \begin{thebibliography}{9}
-
-\bibitem{owasp-top10}
-OWASP Foundation,
-\textit{OWASP Top 10: Injection},
-\url{https://owasp.org/www-project-top-ten/}.
 
 \bibitem{owasp-sqli}
 OWASP Foundation,

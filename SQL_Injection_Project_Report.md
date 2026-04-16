@@ -2,460 +2,247 @@
 
 Prepared for: University Cyber Security Course  
 Student: [Your Name]  
-Date: April 9, 2026
+Date: April 16, 2026
 
 ---
 
-## Page 1 - Abstract and Project Scope
+## 1. Abstract and Scope
 
-### Abstract
-This report documents a complete educational SQL Injection project that demonstrates how insecure SQL query construction leads to authentication bypass and data exposure, and how secure coding practices eliminate those risks. The project uses two locally hosted Node.js web applications connected to SQLite databases.
+This report presents a practical SQL Injection lab implemented with PHP and SQLite. Two localhost applications are used:
 
-The first application is intentionally vulnerable. It constructs SQL statements by concatenating raw user input into the query string. The second application is fixed. It uses parameterized queries, separating user data from SQL logic.
-
-The demonstration proves two outcomes:
-1. In the vulnerable application, SQL Injection payloads bypass login checks and return sensitive user records.
-2. In the fixed application, the same payloads are treated as plain text and do not alter SQL behavior.
-
-### Scope
-The report includes:
-1. Project architecture and implementation details.
-2. Technical explanation of SQL Injection in this project context.
-3. Step-by-step attack walkthrough.
-4. Security impact analysis.
-5. Exact code changes required to transform the vulnerable site into the fixed one.
-6. Verification and testing process.
-7. Hardening recommendations beyond the current fix.
-
-### Ethical and Legal Note
-All tests described in this report are performed only in a local, authorized educational environment with synthetic data. The techniques are presented for defensive learning, secure coding, and vulnerability prevention.
-
----
-
-## Page 2 - Problem Background and Technical Context
-
-### Why SQL Injection Matters
-SQL Injection remains one of the most important web application security risks because it targets the boundary where user input meets database commands. If that boundary is not controlled, an attacker can manipulate SQL conditions and force unintended database behavior.
-
-In practical systems, SQL Injection can lead to:
-1. Authentication bypass.
-2. Unauthorized data access.
-3. Data modification or deletion.
-4. Privilege escalation.
-5. Service disruption.
-
-### Learning Objective
-The educational goal is not only to show an exploit but to understand software design choices that create the vulnerability. Students must be able to answer the following:
-1. What coding pattern created the security failure?
-2. Why did the payload work at the database parser level?
-3. What implementation changes block the same payload?
-4. How can a team validate the fix and prevent regression?
-
-### Project Constraints
-The project is intentionally simple to keep cause and effect clear:
-1. Backend: Node.js with Express.
-2. Database: SQLite.
-3. Frontend: basic HTML/CSS/JavaScript.
-4. Localhost-only execution.
-5. Reproducible seed data on startup.
-
-This design choice helps isolate SQL query handling as the primary variable.
-
----
-
-## Page 3 - System Architecture and File Structure
-
-### Architecture Overview
-The project contains two independent applications:
 1. Vulnerable application on port 3000.
 2. Fixed application on port 3001.
 
-Both applications expose similar endpoints:
-1. POST /login
-2. GET /search
-3. GET /health
+Both applications use the same seed dataset from data.sql. The only meaningful difference is backend query construction.
 
-Both applications initialize a local SQLite database by executing a shared root seed file named `data.sql`. The major difference is query construction in /login and /search handlers.
+Objectives:
 
-### Relevant Files
+1. Demonstrate SQL injection on an intentionally vulnerable implementation.
+2. Show a secure remediation using prepared statements.
+3. Compare outcomes with identical payloads.
+4. Provide exact migration steps from vulnerable code to fixed code.
+
+All demonstrations were performed in an authorized local educational environment with synthetic data.
+
+---
+
+## 2. Technical Context
+
+Stack used in final implementation:
+
+1. Backend: PHP 8.3 CLI server.
+2. Database: SQLite.
+3. Frontend: server-rendered PHP pages (index.php forms).
+4. Data source: shared root data.sql.
+
+This design makes cause and effect clear: the vulnerability depends on SQL handling, not on framework complexity.
+
+---
+
+## 3. Architecture and Files
+
+### Runtime Architecture
+
+1. Browser sends form input.
+2. PHP endpoint handles requests.
+3. SQLite executes query.
+4. Response is rendered and shown in UI.
+
+### App Endpoints
+
+Each app exposes these routes through api.php:
+
+1. GET api.php?action=health
+2. POST api.php?action=login
+3. GET api.php?action=search&username=...
+
+### Key Files
+
 1. [data.sql](data.sql)
-2. [vulnerable-app/server.js](vulnerable-app/server.js)
-3. [vulnerable-app/public/index.html](vulnerable-app/public/index.html)
-4. [fixed-app/server.js](fixed-app/server.js)
-5. [fixed-app/public/index.html](fixed-app/public/index.html)
+2. [vulnerable-app/public/index.php](vulnerable-app/public/index.php)
+3. [vulnerable-app/public/api.php](vulnerable-app/public/api.php)
+4. [fixed-app/public/index.php](fixed-app/public/index.php)
+5. [fixed-app/public/api.php](fixed-app/public/api.php)
 6. [README.md](README.md)
-7. [package.json](package.json)
-
-### Runtime Commands
-1. npm run start:vulnerable
-2. npm run start:fixed
-3. npm run start:both
-
-The third command launches both applications at once for demonstration speed.
+7. [PRESENTATION_SCENARIO.md](PRESENTATION_SCENARIO.md)
 
 ---
 
-## Page 4 - Vulnerability Analysis of the Existing Insecure Site
+## 4. Vulnerable Pattern Analysis
 
-### Insecure Pattern
-The vulnerable backend uses dynamic SQL string concatenation. In [vulnerable-app/server.js](vulnerable-app/server.js), the login handler builds SQL like this:
+The vulnerable backend concatenates raw user input directly into SQL strings.
 
-```js
-const query = `SELECT id, username, password, email, ssn, role FROM users WHERE username = '${username}' AND password = '${password}'`;
+Vulnerable login style:
+
+```php
+$query = "SELECT id, username, password, email, ssn, role FROM users WHERE username = '$username' AND password = '$password'";
+$result = $db->query($query);
 ```
 
-The search handler similarly builds SQL from raw input:
+Vulnerable search style:
 
-```js
-const query = `SELECT id, username, password, email, ssn, role FROM users WHERE username = '${username}'`;
+```php
+$query = "SELECT id, username, password, email, ssn, role FROM users WHERE username = '$username'";
+$result = $db->query($query);
 ```
 
-### Why This Is Vulnerable
-The SQL engine receives a single string. If user input contains quote characters, comments, or SQL operators, that input can terminate string literals and append SQL logic.
+Why this fails:
 
-Example payload in username:
+1. SQL syntax and user input are merged.
+2. Payloads can alter boolean logic.
+3. SQL comment syntax can neutralize intended constraints.
 
-```text
-' OR '1'='1' --
-```
+Example login payload:
 
-If inserted into login query, the resulting SQL becomes:
+1. Username: ' OR '1'='1' --
+2. Password: anything
 
-```sql
-SELECT id, username, password, email, ssn, role FROM users
-WHERE username = '' OR '1'='1' --' AND password = 'anything'
-```
-
-Everything after -- is treated as a comment in SQL syntax. Password validation is neutralized.
-
-### Data Exposure Vector
-For search, payload:
-
-```text
-' OR '1'='1
-```
-
-leads to a condition that always evaluates to true. The server returns all rows, including sensitive fields selected in the query.
+Resulting SQL logic becomes always true and bypasses password checks.
 
 ---
 
-## Page 5 - Attack Demonstration and Evidence
+## 5. Attack Demonstration Evidence
 
-### Demonstration Steps
-The attack workflow is as follows:
-1. Start vulnerable app.
-2. Perform normal login with valid credentials.
-3. Submit SQL Injection payload in username field.
-4. Observe successful unauthorized login.
-5. Submit SQL Injection payload in search field.
-6. Observe full dataset return.
+### Payloads Used
 
-### Reproducible Payloads
-1. Login bypass + theft payload: ' OR '1'='1' --
+1. Login bypass payload: ' OR '1'='1' --
 2. Search dump payload: ' OR '1'='1
 
-### Observed Behavior in the Vulnerable Site
-1. Normal login: success true with correct credentials.
-2. Bypass login: success true even with wrong password.
-3. Login endpoint can return multiple rows (stolenData) from `data.sql` when SQLi payload is used.
-4. Search injection: count returns all seeded users.
-5. Response includes fields that should not be broadly exposed in real systems.
+### Observed Vulnerable Behavior
 
-### Security Impact in CIA Model
-1. Confidentiality: broken, because unauthorized users can read restricted records.
-2. Integrity: at risk, because injection techniques can be extended to updates/deletes in less constrained systems.
-3. Availability: potentially at risk if attacker runs expensive or destructive queries.
+1. Normal login works with valid credentials.
+2. SQLi login bypass returns success and leaks multiple rows.
+3. SQLi search returns all rows including sensitive demo fields.
 
-### Educational Value
-This case is strong for teaching because one small coding pattern change directly produces major security consequences.
+Validated example from local run:
 
----
+1. Vulnerable login response returned success true.
+2. Returned count was 6 rows from seeded data.
+3. Query string showed injected condition: username = '' OR '1'='1' --
 
-## Page 6 - Secure Design Principles Applied in the Fixed Site
+### CIA Impact
 
-### Core Fix: Parameterized Queries
-The fixed backend replaces string concatenation with placeholders and separate parameter arrays.
-
-Login secure pattern in [fixed-app/server.js](fixed-app/server.js):
-
-```js
-const query = "SELECT id, username, email, role FROM users WHERE username = ? AND password = ?";
-const params = [username, password];
-db.all(query, params, ...);
-```
-
-Search secure pattern:
-
-```js
-const query = "SELECT id, username, password, email, ssn, role FROM users WHERE username = ?";
-const params = [username];
-db.all(query, params, ...);
-```
-
-### Why It Works
-The SQL statement structure is compiled with placeholders. User input is bound as data values, not parsed as SQL syntax. Even if the input contains apostrophes or SQL operators, it remains plain text.
-
-### Practical Result
-Running the same payloads on the fixed app:
-1. Login bypass fails.
-2. Search payload returns zero rows unless a username literally matches that string.
-3. Logs show query template and params separately.
-
-This demonstrates proper separation between code and data.
+1. Confidentiality: broken due to unauthorized data exposure.
+2. Integrity: at risk in broader query contexts.
+3. Availability: at risk from abusive or heavy queries.
 
 ---
 
-## Page 7 - Exact Code Changes to Convert Vulnerable Site into Fixed Site
+## 6. Fixed Pattern and Why It Works
 
-This section answers the requirement: what to change in code so the vulnerable site becomes exactly like the fixed implementation behavior.
+The fixed backend uses prepared statements and bind values.
 
-### File 1: Backend Query Construction
-Target file: [vulnerable-app/server.js](vulnerable-app/server.js)
+Fixed login style:
 
-#### Change A - /login handler query
-Replace:
-
-```js
-const query = `SELECT id, username, password, email, ssn, role FROM users WHERE username = '${username}' AND password = '${password}'`;
-console.log("[VULNERABLE LOGIN QUERY]", query);
-db.all(query, (err, rows) => {
+```php
+$query = 'SELECT id, username, email, role FROM users WHERE username = ? AND password = ?';
+$stmt = $db->prepare($query);
+$stmt->bindValue(1, $username, SQLITE3_TEXT);
+$stmt->bindValue(2, $password, SQLITE3_TEXT);
+$result = $stmt->execute();
 ```
 
-With:
+Fixed search style:
 
-```js
-const query = "SELECT id, username, email, role FROM users WHERE username = ? AND password = ?";
-const params = [username, password];
-console.log("[FIXED LOGIN QUERY]", query, params);
-db.all(query, params, (err, rows) => {
+```php
+$query = 'SELECT id, username, password, email, ssn, role FROM users WHERE username = ?';
+$stmt = $db->prepare($query);
+$stmt->bindValue(1, $username, SQLITE3_TEXT);
+$result = $stmt->execute();
 ```
 
-#### Change B - /login JSON response format
-Replace vulnerable response keys that expose dynamic query string:
+Why this works:
 
-```js
-{ ..., query, ... }
-```
+1. Query template is fixed SQL syntax.
+2. User input is bound as data only.
+3. Payload text is not parsed as executable SQL logic.
 
-With fixed response keys:
+Observed fixed behavior with same login payload:
 
-```js
-{ ..., queryTemplate: query, params, ... }
-```
-
-Apply this to success, failure, and error responses in /login.
-
-#### Change C - /search handler query
-Replace:
-
-```js
-const query = `SELECT id, username, password, email, ssn, role FROM users WHERE username = '${username}'`;
-console.log("[VULNERABLE SEARCH QUERY]", query);
-db.all(query, (err, rows) => {
-```
-
-With:
-
-```js
-const query = "SELECT id, username, password, email, ssn, role FROM users WHERE username = ?";
-const params = [username];
-console.log("[FIXED SEARCH QUERY]", query, params);
-db.all(query, params, (err, rows) => {
-```
-
-#### Change D - /search JSON response format
-Replace:
-
-```js
-{ success: true, message: "Query executed", query, count: rows.length, users: rows }
-```
-
-With:
-
-```js
-{ success: true, message: "Query executed", queryTemplate: query, params, count: rows.length, users: rows }
-```
-
-Apply same key shift in error responses.
-
-### File 2: Optional Identity Updates for Exact Visual Parity
-If you want vulnerable app output to be exactly like fixed app output style:
-1. Update log labels from VULNERABLE to FIXED strings.
-2. Update health response app name from vulnerable to fixed.
-3. Optionally align port conventions depending on demo design.
-
-Note: Keeping port 3000 and app label vulnerable is useful for side-by-side demonstration. Security parity does not require changing identity labels.
+1. Response returns success false.
+2. Message is Invalid credentials.
 
 ---
 
-## Page 8 - Frontend Alignment Changes (If Required for Exact Matching)
+## 7. Exact Migration: Vulnerable to Fixed
 
-If your requirement is strict visual and behavior equivalence with the fixed site, align frontend behavior too.
+To convert the vulnerable app into the fixed design, apply these code changes in [vulnerable-app/public/api.php](vulnerable-app/public/api.php):
 
-Target file: [vulnerable-app/public/index.html](vulnerable-app/public/index.html)
+1. Replace string-concatenated queries with placeholder queries.
+2. Replace direct query execution with prepare + bindValue + execute.
+3. Keep request and response flow equivalent for fair comparison.
+4. Keep health and endpoint structure unchanged.
 
-### Change E - Query display field
-Current vulnerable UI expects server key named query.
+Minimal migration pattern:
 
-Fixed UI expects:
-1. queryTemplate
-2. params
+```php
+// Before
+$query = "SELECT ... WHERE username = '$username'";
+$result = $db->query($query);
 
-For login output, replace logic:
-
-```js
-loginQuery.textContent = data.query || "No query returned.";
+// After
+$query = 'SELECT ... WHERE username = ?';
+$stmt = $db->prepare($query);
+$stmt->bindValue(1, $username, SQLITE3_TEXT);
+$result = $stmt->execute();
 ```
 
-with:
+Optional hardening while migrating:
 
-```js
-loginQuery.textContent = `${data.queryTemplate || "No query"}\nparams: ${JSON.stringify(data.params || [])}`;
-```
-
-For search output, replace logic:
-
-```js
-searchQuery.textContent = data.query || "No query returned.";
-```
-
-with:
-
-```js
-searchQuery.textContent = `${data.queryTemplate || "No query"}\nparams: ${JSON.stringify(data.params || [])}`;
-```
-
-### Change F - Status labels
-To mirror fixed UI wording, update result states to BLOCKED for rejected injection attempts and SAFE-style colors.
-
-### Simplest Exact Frontend Method
-For strict parity, copy [fixed-app/public/index.html](fixed-app/public/index.html) over the vulnerable UI file and adjust title text only if desired.
+1. Reduce selected columns (do not expose password or ssn in normal flows).
+2. Use hashed passwords instead of plaintext.
+3. Add input validation and rate limiting.
 
 ---
 
-## Page 9 - Verification Plan After Code Migration
+## 8. Verification Plan
 
-After applying changes, validate behavior with repeatable tests.
+### Functional Checks
 
-### Functional Tests
-1. Normal login should succeed.
-2. Invalid login should fail.
-3. Search with valid username should return expected single record.
+1. Valid login succeeds.
+2. Invalid login fails.
+3. Normal search returns expected rows.
 
-### Security Regression Tests
-1. Login payload ' OR '1'='1' -- should fail.
-2. Search payload ' OR '1'='1 should not return all rows.
-3. API responses should show queryTemplate and params, not raw injected SQL string.
+### Security Checks
 
-### API Validation Examples
-Use local commands in PowerShell:
+1. Login payload ' OR '1'='1' -- must fail on fixed app.
+2. Search payload ' OR '1'='1 must not dump all rows on fixed app.
 
-```powershell
-$body = @{ username = "' OR '1'='1' --"; password = "x" } | ConvertTo-Json -Compress
-Invoke-RestMethod -Uri "http://localhost:3000/login" -Method Post -ContentType "application/json" -Body $body
-Invoke-RestMethod -Uri "http://localhost:3000/search?username=%27%20OR%20%271%27%3D%271" -Method Get
-```
+### Health Checks
 
-Expected post-fix results:
-1. Login bypass attempt returns success false.
-2. Search injection returns count 0.
+1. curl "http://localhost:3000/api.php?action=health"
+2. curl "http://localhost:3001/api.php?action=health"
 
-### Acceptance Criteria
-Migration is complete when:
-1. Vulnerable endpoint logic no longer uses string interpolation with user input.
-2. All database calls with external input use placeholders and params arrays.
-3. Same payloads produce safe outcomes in both applications.
+### Demonstration Run Commands
+
+1. php -S localhost:3000 -t vulnerable-app/public
+2. php -S localhost:3001 -t fixed-app/public
 
 ---
 
-## Page 10 - Conclusion, Hardening Roadmap, and Final Notes
+## 9. Practical Presentation Flow
 
-### Conclusion
-This project demonstrates a complete vulnerability lifecycle:
-1. A real insecure coding pattern.
-2. Exploitation with reproducible payloads.
-3. Observable business impact.
-4. Targeted remediation with parameterized queries.
-5. Verification that the fix works.
-
-The key engineering lesson is clear: SQL Injection is primarily a software construction failure, not an unavoidable database risk. Secure query APIs make the safe path explicit and testable.
-
-### Additional Hardening Recommendations
-Beyond matching the current fixed site, production-grade systems should add:
-1. Password hashing with bcrypt or Argon2 instead of plaintext storage.
-2. Principle of least privilege for database users.
-3. Input validation and output minimization.
-4. Structured security logging and alerting.
-5. Automated tests for known injection payloads.
-6. Secrets management and environment-based configuration.
-7. Rate limiting and account lockout controls for authentication routes.
-
-### Suggested Future Work
-1. Add unit and integration tests for /login and /search security cases.
-2. Add a third version using an ORM or query builder.
-3. Extend report with blind SQL Injection examples in controlled simulation.
-4. Build CI checks to prevent reintroduction of unsafe query patterns.
-
-### Final Deliverable Statement
-The project now contains:
-1. A vulnerable educational implementation.
-2. A fixed implementation using prepared statements.
-3. A one-command dual-launch script for live presentation.
-4. A complete migration map explaining exactly what to change in code.
-
-This satisfies demonstration, analysis, and remediation objectives for an intermediate-level university cybersecurity assignment.
+1. Start both apps and show both ports.
+2. Show normal login on both apps.
+3. Run SQLi payload on vulnerable app login and search.
+4. Show leaked rows and explain why query is compromised.
+5. Run same payloads on fixed app.
+6. Show fixed behavior blocks injection.
+7. Explain exact code difference: concatenation versus prepared statements.
+8. End with secure coding recommendations.
 
 ---
 
-## Appendix A - Secure Backend Replacement Template for the Vulnerable Site
+## 10. Conclusion
 
-Use this as direct replacement logic in [vulnerable-app/server.js](vulnerable-app/server.js) to make it behave like the fixed secure model while preserving port 3000:
+This project demonstrates a full defensive learning cycle:
 
-```js
-app.post("/login", (req, res) => {
-  const username = req.body.username || "";
-  const password = req.body.password || "";
+1. Insecure pattern identification.
+2. Exploit reproduction with clear payloads.
+3. Business impact interpretation.
+4. Concrete remediation using prepared statements.
+5. Verification that identical payloads are blocked after fix.
 
-  const query = "SELECT id, username, email, role FROM users WHERE username = ? AND password = ?";
-  const params = [username, password];
+Final engineering takeaway:
 
-  console.log("[FIXED LOGIN QUERY]", query, params);
-
-  db.all(query, params, (err, rows) => {
-    if (err) {
-      return res
-        .status(500)
-        .json({ success: false, message: "Database error", queryTemplate: query, params, error: err.message });
-    }
-
-    if (rows.length > 0) {
-      return res.json({ success: true, message: "Login successful", queryTemplate: query, params, user: rows[0] });
-    }
-
-    return res.json({ success: false, message: "Invalid credentials", queryTemplate: query, params });
-  });
-});
-
-app.get("/search", (req, res) => {
-  const username = req.query.username || "";
-
-  const query = "SELECT id, username, password, email, ssn, role FROM users WHERE username = ?";
-  const params = [username];
-
-  console.log("[FIXED SEARCH QUERY]", query, params);
-
-  db.all(query, params, (err, rows) => {
-    if (err) {
-      return res
-        .status(500)
-        .json({ success: false, message: "Database error", queryTemplate: query, params, error: err.message });
-    }
-
-    return res.json({ success: true, message: "Query executed", queryTemplate: query, params, count: rows.length, users: rows });
-  });
-});
-```
-
-## Appendix B - Presentation-Ready Summary Paragraph
-
-The vulnerable site failed because it merged user input and SQL syntax into one query string. Attackers exploited that flaw using crafted input to bypass authentication and enumerate private records. The fix separated query structure from user values using parameterized statements. After remediation, identical payloads were treated as literal strings and no longer changed SQL behavior. This confirms that secure query APIs are an effective and necessary baseline defense against SQL Injection.
+Never construct SQL from untrusted input strings. Use prepared statements for every database operation that consumes external input.
